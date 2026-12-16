@@ -192,8 +192,19 @@
 (bind-key* "M-4" 'winum-select-window-4)
 (bind-key* "M-5" 'winum-select-window-5)
 
-(bind-key* "C-x C-b" 'ivy-switch-buffer)
-(bind-key* "M-m M-b" 'ivy-switch-buffer)
+(defun my/local-persp-buffers-p ()
+  (and (bound-and-true-p persp-mode)
+       (not current-prefix-arg)
+       (not (equal (persp-current-name) persp-initial-frame-name))))
+
+(defun my/ivy-switch-buffer ()
+  (interactive)
+  (if (my/local-persp-buffers-p)
+      (persp-ivy-switch-buffer nil)
+    (ivy-switch-buffer)))
+
+(bind-key* "C-x C-b" 'my/ivy-switch-buffer)
+(bind-key* "M-m M-b" 'my/ivy-switch-buffer)
 (bind-key* "M-m b d" 'bury-buffer)
 (bind-key* "M-m M-p" 'previous-buffer)
 (bind-key* "M-m M-n" 'next-buffer)
@@ -343,8 +354,16 @@
   ;; Keep the native module outside straight's build dir so rebuilds keep it.
   (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
   (bind-key* (kbd "M-t M-t") 'ghostel-new)
-  (bind-key* (kbd "M-t M-p") 'ghostel-previous)
-  (bind-key* (kbd "M-t M-n") 'ghostel-next)
+  (defun my/ghostel-cycle (direction)
+    (require 'ghostel)
+    (let ((buffers (ghostel-buffer-list)))
+      (ghostel--cycle (if (my/local-persp-buffers-p)
+                          (persp-buffer-list-filter buffers t)
+                        buffers)
+                      direction "No ghostel buffers" "Only one ghostel buffer")))
+
+  (bind-key* (kbd "M-t M-p") (lambda () (interactive) (my/ghostel-cycle -1)))
+  (bind-key* (kbd "M-t M-n") (lambda () (interactive) (my/ghostel-cycle +1)))
   :config
   (setq ghostel-buffer-name-function
         (lambda (title) (and title (format "*ghostel<%s>*" title))))
