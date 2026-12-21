@@ -22,12 +22,12 @@ def vert(f, asc, desc):
 for st in ('Regular', 'Bold', 'Italic', 'BoldItalic'):
     f = TTFont(src('Hack', {'BoldItalic': 'Bold Italic'}.get(st, st)))
     vert(f, 1890, 472); rename(f, 'Hack', 'Hack Tight'); f.save('%s/HackTight-%s.ttf' % (OUT, st))
-# Noto Sans Mono CJK SC, 1000 upm: same 12 + 3 at 13px, full-width advance 1000 -> 16/13 em = two 8px cells
+# Noto Sans Mono CJK SC, 1000 upm: same 12 + 3 at 13px, full-width advance 1000 -> 2 x Hack's 1233/2048 em, so CJK stays two cells wide at most pixel sizes
 for st in ('Regular', 'Bold'):
     for f in TTCollection(src('Noto Sans Mono CJK SC', st)).fonts:
         if f['name'].getDebugName(1) == 'Noto Sans Mono CJK SC': break
     vert(f, 920, 230); m = f['hmtx'].metrics
     for g, (adv, lsb) in m.items():
-        if adv == 1000: m[g] = (1231, lsb)
-    f['hhea'].advanceWidthMax = 1231
+        if adv == 1000: m[g] = (1204, lsb)
+    f['hhea'].advanceWidthMax = 1204
     rename(f, 'Noto Sans Mono CJK SC', 'Noto Mono CJK SC Tight'); f.save('%s/NotoMonoCJKscTight-%s.otf' % (OUT, st))
