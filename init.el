@@ -123,6 +123,12 @@
             :matcher #'ivy--switch-buffer-matcher
             :caller 'ivy-switch-buffer))
   (setq-default ivy-use-virtual-buffers t)
+  ;; C-k in the buffer switcher: kill the buffer even when it is the last one of
+  ;; another perspective (persp-maybe-kill-buffer would only drop it from this one).
+  (define-advice ivy--kill-buffer-or-virtual (:around (f buffer) persp-really-kill)
+    (let ((kill-buffer-query-functions
+           (remq 'persp-maybe-kill-buffer kill-buffer-query-functions)))
+      (funcall f buffer)))
   (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder))))
 
 (use-package treemacs :straight t)
@@ -346,6 +352,9 @@
   (bind-key* (kbd "M-t M-p") 'ghostel-previous)
   (bind-key* (kbd "M-t M-n") 'ghostel-next)
   :config
+  ;; M-t M-n / M-t M-p cycle only the ghostel buffers of the current perspective.
+  (define-advice ghostel-buffer-list (:filter-return (bufs) current-persp)
+    (if (bound-and-true-p persp-mode) (seq-filter #'persp-is-current-buffer bufs) bufs))
   (setq ghostel-buffer-name-function
         (lambda (title) (and title (format "*ghostel<%s>*" title))))
   ;; Bytes, not lines: about 90k rows at 80 columns.
