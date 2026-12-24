@@ -123,6 +123,12 @@
             :matcher #'ivy--switch-buffer-matcher
             :caller 'ivy-switch-buffer))
   (setq-default ivy-use-virtual-buffers t)
+  ;; C-k in the buffer switcher: kill the buffer even when it is the last one of
+  ;; another perspective (persp-maybe-kill-buffer would only drop it from this one).
+  (define-advice ivy--kill-buffer-or-virtual (:around (f buffer) persp-really-kill)
+    (let ((kill-buffer-query-functions
+           (remq 'persp-maybe-kill-buffer kill-buffer-query-functions)))
+      (funcall f buffer)))
   (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder))))
 
 (use-package treemacs :straight t)
@@ -343,8 +349,17 @@
   ;; Keep the native module outside straight's build dir so rebuilds keep it.
   (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
   (bind-key* (kbd "M-t M-t") 'ghostel-new)
-  (bind-key* (kbd "M-t M-p") 'ghostel-previous)
-  (bind-key* (kbd "M-t M-n") 'ghostel-next)
+  (defun my/ghostel-cycle (direction)
+    (require 'ghostel)
+    (let ((buffers (ghostel-buffer-list)))
+      (ghostel--cycle (if (and (bound-and-true-p persp-mode)
+                               (not current-prefix-arg))
+                          (persp-buffer-list-filter buffers t)
+                        buffers)
+                      direction "No ghostel buffers" "Only one ghostel buffer")))
+
+  (bind-key* (kbd "M-t M-p") (lambda () (interactive) (my/ghostel-cycle -1)))
+  (bind-key* (kbd "M-t M-n") (lambda () (interactive) (my/ghostel-cycle +1)))
   :config
   (setq ghostel-buffer-name-function
         (lambda (title) (and title (format "*ghostel<%s>*" title))))
