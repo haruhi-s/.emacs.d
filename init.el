@@ -64,7 +64,7 @@
            (frames (alist-get 'frames alist)))
       (when (memq frame frames)
         ( set-face-attribute 'default frame
-          :family "Hack Tight" :height 90)))))
+          :family "Hack Tight" :height 100)))))
 
 (add-hook 'window-size-change-functions 'user-set-font-face)
 
@@ -111,6 +111,8 @@
   (add-hook 'python-mode-hook (lambda () (setq forward-sexp-function nil)))
   (setq python-shell-dedicated 'buffer))
 
+(add-to-list 'auto-mode-alist '("\\.cu\\'" . c++-mode))
+
 (use-package ivy :straight t
   :config
   (defun ivy-switch-buffer ()
@@ -123,7 +125,21 @@
             :matcher #'ivy--switch-buffer-matcher
             :caller 'ivy-switch-buffer))
   (setq-default ivy-use-virtual-buffers t)
+  ;; C-k in the buffer switcher: kill the buffer even when it is the last one of
+  ;; another perspective (persp-maybe-kill-buffer would only drop it from this one).
+  (define-advice ivy--kill-buffer-or-virtual (:around (f buffer) persp-really-kill)
+    (let ((kill-buffer-query-functions
+           (remq 'persp-maybe-kill-buffer kill-buffer-query-functions)))
+      (funcall f buffer)))
   (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder))))
+
+(use-package perspective :straight t
+  :custom
+  (persp-mode-prefix-key (kbd "M-m p"))
+  :init
+  (persp-mode)
+  :config
+  (bind-key* "M-m M-s" 'persp-switch))
 
 (use-package treemacs :straight t)
 
@@ -141,7 +157,8 @@
 
 (use-package vertico :straight t
   :config
-  (vertico-mode 1))
+  (vertico-mode 1)
+  (setq completion-in-region-function #'consult-completion-in-region))
 
 (defun copy-all-or-region ()
   (interactive)
@@ -192,7 +209,7 @@
 (bind-key* "M-4" 'winum-select-window-4)
 (bind-key* "M-5" 'winum-select-window-5)
 
-(bind-key* "C-x C-b" 'ivy-switch-buffer)
+(bind-key* "C-x C-b" 'persp-ivy-switch-buffer)
 (bind-key* "M-m M-b" 'ivy-switch-buffer)
 (bind-key* "M-m b d" 'bury-buffer)
 (bind-key* "M-m M-p" 'previous-buffer)
@@ -319,8 +336,8 @@
   :config
   (setq pyim-page-length 5)
   (pyim-default-scheme 'microsoft-shuangpin)
-  (bind-key* "M-i" 'pyim-deactivate)
-  (bind-key* "M-o" 'pyim-activate)
+  ;; (bind-key* "M-i" 'pyim-deactivate)
+  ;; (bind-key* "M-o" 'pyim-activate)
   (define-key pyim-mode-map "." #'pyim-next-page)
   (define-key pyim-mode-map "," #'pyim-previous-page)
   (setq-default pyim-punctuation-translate-p '(no))
@@ -343,13 +360,24 @@
   ;; Keep the native module outside straight's build dir so rebuilds keep it.
   (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
   (bind-key* (kbd "M-t M-t") 'ghostel-new)
-  (bind-key* (kbd "M-t M-p") 'ghostel-previous)
-  (bind-key* (kbd "M-t M-n") 'ghostel-next)
+  (defun my/ghostel-cycle (direction)
+    (require 'ghostel)
+    (let ((buffers (ghostel-buffer-list)))
+      (ghostel--cycle (if (and (bound-and-true-p persp-mode)
+                               (not current-prefix-arg))
+                          (persp-buffer-list-filter buffers t)
+                        buffers)
+                      direction "No ghostel buffers" "Only one ghostel buffer")))
+
+  (bind-key* (kbd "M-t M-p") (lambda () (interactive) (my/ghostel-cycle -1)))
+  (bind-key* (kbd "M-t M-n") (lambda () (interactive) (my/ghostel-cycle +1)))
   :config
   (setq ghostel-buffer-name-function
         (lambda (title) (and title (format "*ghostel<%s>*" title))))
   ;; Bytes, not lines: about 90k rows at 80 columns.
   (setq ghostel-max-scrollback (* 64 1024 1024))
+  ;; Let remote tmux (over ssh) copy to the local clipboard via OSC 52.
+  (setq ghostel-enable-osc52 t)
   ;; Align the grid to the window top like vterm. The default pixel anchor
   ;; aligns the last row to the window bottom, which leaves a clipped
   ;; scrollback row above the first row when the height is not a whole number
@@ -442,7 +470,7 @@ otherwise."
   (define-key slime-mode-map (kbd "M-n") 'forward-paragraph)
   (define-key slime-mode-map (kbd "M-r") nil)
   (defun ora-slime-completion-in-region (_fn completions start end)
-    (funcall completion-in-region-function start end completions))
+    (funcall completion-in-region-function start end completions nil))
   (advice-add
    'slime-display-or-scroll-completions
    :around #'ora-slime-completion-in-region)
