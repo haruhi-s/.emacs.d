@@ -129,7 +129,8 @@
     (let ((kill-buffer-query-functions
            (remq 'persp-maybe-kill-buffer kill-buffer-query-functions)))
       (funcall f buffer)))
-  (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder))))
+  (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder)))
+  (setq completion-in-region-function #'ivy-completion-in-region))
 
 (use-package treemacs :straight t)
 
