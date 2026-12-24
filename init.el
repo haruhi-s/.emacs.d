@@ -129,8 +129,7 @@
     (let ((kill-buffer-query-functions
            (remq 'persp-maybe-kill-buffer kill-buffer-query-functions)))
       (funcall f buffer)))
-  (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder)))
-  (setq completion-in-region-function #'ivy-completion-in-region))
+  (setq ivy-re-builders-alist '((t . orderless-ivy-re-builder))))
 
 (use-package treemacs :straight t)
 
@@ -148,7 +147,8 @@
 
 (use-package vertico :straight t
   :config
-  (vertico-mode 1))
+  (vertico-mode 1)
+  (setq completion-in-region-function #'consult-completion-in-region))
 
 (defun copy-all-or-region ()
   (interactive)
@@ -458,7 +458,7 @@ otherwise."
   (define-key slime-mode-map (kbd "M-n") 'forward-paragraph)
   (define-key slime-mode-map (kbd "M-r") nil)
   (defun ora-slime-completion-in-region (_fn completions start end)
-    (funcall completion-in-region-function start end completions))
+    (funcall completion-in-region-function start end completions nil))
   (advice-add
    'slime-display-or-scroll-completions
    :around #'ora-slime-completion-in-region)
