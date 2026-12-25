@@ -384,6 +384,31 @@
   ;; of rows.
   (setq ghostel--pixel-anchor-supported-p nil)
 
+  (defun my/ghostel-style-timestamps (&rest _)
+    "Style plain Claude Code timestamps without changing terminal text."
+    (save-excursion
+      (save-match-data
+        (goto-char (point-max))
+        (forward-line (- (if (bolp) 0 1) ghostel--term-rows))
+        (while (re-search-forward
+                (rx line-start (* blank) (? (any "●⏺•") (* blank))
+                    (group "[" (? (= 4 digit) "-" (= 2 digit) "-" (= 2 digit) " ")
+                           (= 2 digit) ":" (= 2 digit) ":" (= 2 digit)
+                           (? " " (group "+" (+ digit)
+                                         (or "s" (group (or (seq "m" (= 2 digit) "s")
+                                                             (seq "h" (= 2 digit) "m"))))))
+                           "]") blank) nil t)
+          (unless (get-char-property (match-beginning 1) 'my/ghostel-timestamp)
+            (let ((stamp (make-overlay (match-beginning 1) (match-end 1) nil t)))
+              (overlay-put stamp 'my/ghostel-timestamp t)
+              (overlay-put stamp 'evaporate t)
+              (overlay-put stamp 'face 'shadow))
+            (when (match-beginning 3)
+              (let ((slow (make-overlay (match-beginning 2) (match-end 2) nil t)))
+                (overlay-put slow 'evaporate t)
+                (overlay-put slow 'face '(:foreground "yellow")))))))))
+  (advice-add 'ghostel--redraw :after #'my/ghostel-style-timestamps)
+
   (defun my/ghostel-send-Ck ()
     "Copy the rest of the line to the kill ring, then send `C-k'."
     (interactive)
