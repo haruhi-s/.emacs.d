@@ -189,6 +189,19 @@ Emacs records it as successful (bug#82091) and then never asks X again."
           (x-disown-selection-internal type ours))))))
 (advice-add 'gui--selection-value-internal :before #'my/drop-stale-selection)
 
+;; Workaround from the bug#82091 report: let a claim with an old timestamp win.
+;; Time 0 is X CurrentTime; owners may refuse a query with an old timestamp.
+(advice-add
+ 'x-own-selection-internal :before
+ (lambda (selection _value &optional frame)
+   (when (and (not (x-selection-owner-p selection frame))
+              (x-selection-exists-p selection frame))
+     (let* ((x-selection-timeout 1000)
+            (time (x-get-selection-internal
+                   selection 'TIMESTAMP 0 frame)))
+       (when (natnump time)
+         (x-display-set-last-user-time time frame))))))
+
 (global-set-key (kbd "C-h") 'backward-delete-char-untabify)
 (global-set-key (kbd "C-a") 'beginning-of-visual-line)
 (global-set-key (kbd "C-e") 'end-of-visual-line)
