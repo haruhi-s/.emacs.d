@@ -172,6 +172,23 @@
       (message "Copied buffer."))))
 
 (global-set-key (kbd "M-w") 'copy-all-or-region)
+
+(defun my/drop-stale-selection (type)
+  "Forget selection TYPE if Emacs wrongly believes it still owns it.
+The X server ignores a claim older than another program's copy, but
+Emacs records it as successful (bug#82091) and then never asks X again."
+  (when (and (eq window-system 'x) (gui-backend-selection-owner-p type))
+    (ignore-errors
+      (let ((ours (x-get-selection-internal type 'TIMESTAMP))
+            ;; An uninterned symbol misses Emacs's own record, so this asks X.
+            (real (x-get-selection-internal (make-symbol (symbol-name type))
+                                            'TIMESTAMP)))
+        (unless (and (integerp real)
+                     (= (logand real #xffffffff) (logand ours #xffffffff)))
+          ;; X ignores this old timestamp too, so the real owner is unaffected.
+          (x-disown-selection-internal type ours))))))
+(advice-add 'gui--selection-value-internal :before #'my/drop-stale-selection)
+
 (global-set-key (kbd "C-h") 'backward-delete-char-untabify)
 (global-set-key (kbd "C-a") 'beginning-of-visual-line)
 (global-set-key (kbd "C-e") 'end-of-visual-line)
