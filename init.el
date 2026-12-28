@@ -348,26 +348,6 @@ Emacs records it as successful (bug#82091) and then never asks X again."
 
 (define-key emacs-lisp-mode-map (kbd "C-j") 'eval-print-last-sexp)
 
-(use-package popup :straight t)
-(use-package pyim :straight t
-  :config
-  (setq pyim-page-length 5)
-  (pyim-default-scheme 'microsoft-shuangpin)
-  ;; (bind-key* "M-i" 'pyim-deactivate)
-  ;; (bind-key* "M-o" 'pyim-activate)
-  (define-key pyim-mode-map "." #'pyim-next-page)
-  (define-key pyim-mode-map "," #'pyim-previous-page)
-  (setq-default pyim-punctuation-translate-p '(no))
-  (setq-default pyim-pinyin-fuzzy-alist '())
-  (setq-default pyim-enable-shortcode nil)
-  (setq-default pyim-candidates-search-buffer-p nil)
-  (require 'popup)
-  (setq pyim-page-tooltip 'popup))
-
-(use-package pyim-basedict :straight t
-  :config
-  (pyim-basedict-enable))
-
 (use-package ghostel
   :straight (ghostel :type git :host github :repo "dakra/ghostel"
                      :files (:defaults "etc" "src" "vendor" "build.zig"
@@ -411,10 +391,6 @@ Emacs records it as successful (bug#82091) and then never asks X again."
     "Keep keys typed at a password prompt out of `view-lossage' and macros."
     (setq-local inhibit--record-char ghostel--password-mode-p))
   (advice-add 'ghostel--detect-password-prompt :after #'my/ghostel-hide-password-keys)
-  (defun my/ghostel-password-skip-pyim (orig key)
-    "Pass KEY through at a password prompt; pyim would show it as preedit."
-    (if (bound-and-true-p ghostel--password-mode-p) (list key) (funcall orig key)))
-  (advice-add 'pyim-input-method :around #'my/ghostel-password-skip-pyim)
 
   (defun my/ghostel-send-Ck ()
     "Copy the rest of the line to the kill ring, then send `C-k'."
