@@ -401,6 +401,21 @@ Emacs records it as successful (bug#82091) and then never asks X again."
   ;; of rows.
   (setq ghostel--pixel-anchor-supported-p nil)
 
+  ;; Type passwords in the terminal, which shows nothing, instead of in
+  ;; `read-passwd'. Line mode keeps `read-passwd': it would show the text.
+  (defun my/ghostel-read-passwd-p (buf)
+    (and (buffer-live-p buf)
+         (eq (buffer-local-value 'ghostel--input-mode buf) 'line)))
+  (advice-add 'ghostel--confirm-and-prompt :before-while #'my/ghostel-read-passwd-p)
+  (defun my/ghostel-hide-password-keys ()
+    "Keep keys typed at a password prompt out of `view-lossage' and macros."
+    (setq-local inhibit--record-char ghostel--password-mode-p))
+  (advice-add 'ghostel--detect-password-prompt :after #'my/ghostel-hide-password-keys)
+  (defun my/ghostel-password-skip-pyim (orig key)
+    "Pass KEY through at a password prompt; pyim would show it as preedit."
+    (if (bound-and-true-p ghostel--password-mode-p) (list key) (funcall orig key)))
+  (advice-add 'pyim-input-method :around #'my/ghostel-password-skip-pyim)
+
   (defun my/ghostel-send-Ck ()
     "Copy the rest of the line to the kill ring, then send `C-k'."
     (interactive)
